@@ -1,0 +1,122 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: #0a0f1e;
+  color: #f9fafb;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+::selection {
+  background-color: rgba(0, 212, 170, 0.3);
+  color: #f9fafb;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0f1e;
+}
+::-webkit-scrollbar-thumb {
+  background: #1f2937;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #374151;
+}
+
+@layer components {
+  .panel {
+    @apply bg-nexus-panel border border-nexus-border rounded-lg shadow-panel;
+  }
+  .panel-header {
+    @apply px-4 py-3 border-b border-nexus-border flex items-center justify-between;
+  }
+  .panel-body {
+    @apply p-4;
+  }
+  .metric-value {
+    @apply font-mono text-2xl font-semibold text-nexus-text tabular-nums;
+  }
+  .metric-label {
+    @apply text-xs uppercase tracking-wider text-nexus-muted;
+  }
+  .badge {
+    @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-medium;
+  }
+  .badge-p1 {
+    @apply bg-red-500/20 text-red-400 border border-red-500/30;
+  }
+  .badge-p2 {
+    @apply bg-orange-500/20 text-orange-400 border border-orange-500/30;
+  }
+  .badge-p3 {
+    @apply bg-yellow-500/20 text-yellow-400 border border-yellow-500/30;
+  }
+  .badge-p4 {
+    @apply bg-blue-500/20 text-blue-400 border border-blue-500/30;
+  }
+  .badge-open {
+    @apply bg-red-500/20 text-red-400;
+  }
+  .badge-resolved {
+    @apply bg-green-500/20 text-green-400;
+  }
+  .badge-operational {
+    @apply bg-nexus-accent/20 text-nexus-accent border border-nexus-accent/30;
+  }
+  .badge-degraded {
+    @apply bg-nexus-warn/20 text-nexus-warn border border-nexus-warn/30;
+  }
+  .badge-fault {
+    @apply bg-nexus-danger/20 text-nexus-danger border border-nexus-danger/30;
+  }
+  .btn {
+    @apply inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-nexus-accent focus:ring-offset-2 focus:ring-offset-nexus-bg disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply bg-nexus-accent text-nexus-bg hover:bg-nexus-accent-dim;
+  }
+  .btn-secondary {
+    @apply bg-nexus-panel border border-nexus-border text-nexus-text hover:bg-nexus-border;
+  }
+  .btn-ghost {
+    @apply text-nexus-muted hover:text-nexus-text hover:bg-nexus-border;
+  }
+  .input {
+    @apply bg-nexus-panel2 border border-nexus-border rounded-md px-3 py-1.5 text-sm text-nexus-text placeholder:text-nexus-muted focus:outline-none focus:border-nexus-accent focus:ring-1 focus:ring-nexus-accent;
+  }
+  .skeleton {
+    @apply bg-gradient-to-r from-nexus-border via-nexus-panel to-nexus-border bg-[length:200%_100%] animate-pulse rounded;
+  }
+}
+
+/* React Grid Layout overrides */
+.react-grid-item.react-grid-placeholder {
+  background: rgba(0, 212, 170, 0.15) !important;
+  border: 1px dashed rgba(0, 212, 170, 0.5);
+  border-radius: 8px;
+}
+
+.react-resizable-handle::after {
+  border-color: #00d4aa !important;
+}
