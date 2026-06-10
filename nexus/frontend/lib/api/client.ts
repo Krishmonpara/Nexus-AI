@@ -67,6 +67,7 @@ export const nexusApi = {
   plants: {
     list: () => api.get<Plant[]>("/api/v1/plants"),
     assets: (plantId: number) => api.get<Asset[]>(`/api/v1/plants/${plantId}/assets`),
+    summary: (plantId: number) => api.get<PlantSummary>(`/api/v1/plants/${plantId}/summary`),
   },
   assets: {
     list: (params?: { plant_id?: number; status?: string }) => {
@@ -94,12 +95,18 @@ export const nexusApi = {
       if (to) q.set("to", to.toISOString());
       return api.get<TelemetryStats>(`/api/v1/telemetry/${sensorId}/stats?${q}`);
     },
+    quality: (sensorId: number) =>
+      api.get<SensorQualityData>(`/api/v1/telemetry/${sensorId}/quality`),
   },
   labels: {
     list: (sensorId: number) => api.get<Label[]>(`/api/v1/labels/${sensorId}`),
     create: (body: CreateLabelBody) => api.post<Label>("/api/v1/labels", body),
     update: (id: number, body: Partial<Label>) => api.put<Label>(`/api/v1/labels/${id}`, body),
     delete: (id: number) => api.del<{ deleted: number }>(`/api/v1/labels/${id}`),
+    ensureSession: (sensorId: number) =>
+      api.post<{ id: number; sensor_id: number; name: string }>(
+        `/api/v1/labels/sessions/ensure?sensor_id=${sensorId}`
+      ),
   },
   features: {
     list: (sensorId: number) => api.get<FeatureSet[]>(`/api/v1/features/${sensorId}`),
@@ -129,12 +136,25 @@ export const nexusApi = {
       return api.get<Alert[]>(`/api/v1/alerts?${q}`);
     },
     resolve: (id: number) => api.post<{ resolved: number }>(`/api/v1/alerts/${id}/resolve`),
+    narrative: (id: number) => api.post<AlertNarrative>(`/api/v1/alerts/${id}/narrative`),
     rules: () => api.get<AlertRule[]>("/api/v1/alerts/rules"),
     createRule: (body: unknown) => api.post<AlertRule>("/api/v1/alerts/rules", body),
   },
   ai: {
     query: (query: string) => api.post<AIQueryResponse>("/api/v1/ai/query", { query }),
     history: () => api.get<AIHistoryItem[]>("/api/v1/ai/history"),
+  },
+  stats: {
+    overview: () => api.get<StatsOverview>("/api/v1/stats/overview"),
+  },
+  assets_kpis: {
+    get: (assetId: number) => api.get<AssetKPIs>(`/api/v1/assets/${assetId}/kpis`),
+  },
+  forecast: {
+    get: (assetId: number, sensorId: number, horizonHours = 12) =>
+      api.get<ForecastResult>(
+        `/api/v1/assets/${assetId}/forecast?sensor_id=${sensorId}&horizon_hours=${horizonHours}`
+      ),
   },
 };
 
@@ -153,6 +173,36 @@ export interface Plant {
   location: string | null;
   timezone: string;
   created_at: string;
+}
+
+export interface PlantSummary {
+  plant_id: number;
+  plant_name: string;
+  industry_type: string;
+  location: string | null;
+  asset_count: number;
+  sensor_count: number;
+  avg_health: number;
+  status_counts: Record<string, number>;
+  open_alerts: number;
+  alerts_7d: number;
+  kpis: {
+    avg_oee_pct: number;
+    avg_availability_pct: number;
+    avg_performance_pct: number;
+    avg_quality_pct: number;
+    avg_mtbf_hours: number | null;
+    avg_mttr_hours: number | null;
+    total_failure_events: number;
+    total_downtime_hours: number;
+  } | null;
+  assets: {
+    id: number;
+    name: string;
+    type: string;
+    health_score: number;
+    status: string;
+  }[];
 }
 
 export interface Asset {
@@ -250,10 +300,24 @@ export interface MLModelRow {
     confusion_matrix?: number[][];
     loss_curve?: number[];
     val_loss_curve?: number[];
+    feature_importances?: number[];
+    feature_names?: string[];
   };
   is_deployed: boolean;
   deployed_at: string | null;
   experiment?: Experiment;
+}
+
+export interface ForecastResult {
+  sensor_id: number;
+  method: string;
+  alpha: number;
+  beta: number;
+  horizon_hours: number;
+  history: { t: string; v: number }[];
+  forecast: { t: string; yhat: number; yhat_lo: number; yhat_hi: number }[];
+  trend_direction: "up" | "down" | "flat";
+  trend_magnitude: number;
 }
 
 export interface Alert {
@@ -278,10 +342,27 @@ export interface AlertRule {
   is_active: boolean;
 }
 
+export interface AlertNarrative {
+  alert_id: number;
+  root_cause: string;
+  impact: string;
+  recommended_actions: string[];
+  urgency: "immediate" | "high" | "medium";
+  generated_at: string;
+  mock: boolean;
+}
+
+export interface AIToolCall {
+  tool: string;
+  input: Record<string, unknown>;
+  result: unknown;
+}
+
 export interface AIQueryResponse {
   answer: string;
   structured_data: unknown;
   sources: string[];
+  tool_calls: AIToolCall[];
   mock: boolean;
   timestamp: string;
 }
@@ -291,4 +372,50 @@ export interface AIHistoryItem {
   answer: string;
   timestamp: string;
   mock: boolean;
+}
+
+export interface SensorQualityData {
+  sensor_id: number;
+  completeness: number | null;
+  freshness_seconds: number | null;
+  noise_rate: number | null;
+  overall_score: number | null;
+  sample_count: number | null;
+  computed_at: string | null;
+}
+
+export interface FleetKPIs {
+  asset_count: number;
+  avg_oee_pct: number;
+  avg_availability_pct: number;
+  avg_performance_pct: number;
+  avg_quality_pct: number;
+  avg_mtbf_hours: number | null;
+  avg_mttr_hours: number | null;
+  total_failure_events: number;
+}
+
+export interface StatsOverview {
+  total_assets: number;
+  active_sensors: number;
+  open_alerts: number;
+  deployed_models: number;
+  telemetry_24h: number;
+  avg_health: number;
+  fleet_kpis: FleetKPIs;
+}
+
+export interface AssetKPIs {
+  asset_id: number;
+  observation_days: number;
+  mtbf_hours: number | null;
+  mttr_hours: number | null;
+  failure_count: number;
+  availability_pct: number;
+  downtime_hours: number;
+  uptime_hours: number;
+  performance_pct: number;
+  quality_pct: number;
+  oee_pct: number;
+  computed_at: string;
 }

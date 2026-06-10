@@ -22,6 +22,7 @@ export default function LabelingStudioPage() {
   const [severity, setSeverity] = useState("P2");
   const [notes, setNotes] = useState("");
   const [pendingRange, setPendingRange] = useState<{ t_start: Date; t_end: Date } | null>(null);
+  const [timeRangeHours, setTimeRangeHours] = useState(6);
 
   const { data: assets } = useQuery({
     queryKey: ["assets"],
@@ -43,12 +44,13 @@ export default function LabelingStudioPage() {
   }, [sensors]);
 
   const { data: telemetry, isLoading: telLoading } = useQuery({
-    queryKey: ["labeling-telemetry", selectedSensor],
+    queryKey: ["labeling-telemetry", selectedSensor, timeRangeHours],
     enabled: !!selectedSensor,
     queryFn: async () => {
       const now = new Date();
-      const from = new Date(now.getTime() - 6 * 60 * 60 * 1000); // 6h
-      return (await nexusApi.telemetry.query(selectedSensor!, from, now, "1m")).data;
+      const from = new Date(now.getTime() - timeRangeHours * 60 * 60 * 1000);
+      const resolution = timeRangeHours <= 1 ? "10s" : timeRangeHours <= 6 ? "1m" : "5m";
+      return (await nexusApi.telemetry.query(selectedSensor!, from, now, resolution)).data;
     },
   });
 
@@ -69,11 +71,15 @@ export default function LabelingStudioPage() {
 
   const saveLabel = async () => {
     if (!pendingRange || !selectedSensor || !labels) return;
-    // Use session id of existing labels, or create implicit session (negative id fallback not implemented server-side, so we use first existing)
+    // Use session id of existing labels; auto-create a default session if none exists
     let sessionId = labels[0]?.session_id;
     if (!sessionId) {
-      toast.error("No label session exists for this sensor. Seed data should auto-create one.");
-      return;
+      const sr = await nexusApi.labels.ensureSession(selectedSensor);
+      if (sr.error || !sr.data) {
+        toast.error("Could not create label session.");
+        return;
+      }
+      sessionId = sr.data.id;
     }
     const res = await nexusApi.labels.create({
       session_id: sessionId,
@@ -175,6 +181,23 @@ export default function LabelingStudioPage() {
                   </option>
                 ))}
               </select>
+              {/* Time range selector */}
+              <div className="flex items-center rounded border border-nexus-border overflow-hidden">
+                {[1, 6, 24].map((h) => (
+                  <button
+                    key={h}
+                    onClick={() => setTimeRangeHours(h)}
+                    className={cn(
+                      "px-2 py-0.5 text-[10px] font-mono transition-colors",
+                      timeRangeHours === h
+                        ? "bg-nexus-accent text-nexus-bg"
+                        : "text-nexus-muted hover:text-nexus-text hover:bg-nexus-border/50"
+                    )}
+                  >
+                    {h}h
+                  </button>
+                ))}
+              </div>
             </div>
           }
         >

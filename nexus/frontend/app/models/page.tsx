@@ -1,11 +1,14 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Play } from "lucide-react";
+import { CheckCircle2, ExternalLink, Play } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
+  Bar,
+  BarChart,
   CartesianGrid,
+  Cell,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -23,16 +26,21 @@ const MODEL_TYPES = [
   { key: "random_forest", label: "Random Forest" },
   { key: "xgboost", label: "XGBoost" },
   { key: "isolation_forest", label: "Isolation Forest" },
-  { key: "lstm", label: "LSTM" },
-  { key: "prophet", label: "Prophet" },
 ];
+
+function generateModelName(type: string) {
+  const ts = new Date().toISOString().slice(0, 16).replace("T", "-").replace(/:/g, "");
+  return `${type.replace("_", "-")}-${ts}`;
+}
 
 export default function ModelHubPage() {
   const qc = useQueryClient();
-  const [name, setName] = useState("anomaly-detector-v1");
-  const [sensorId, setSensorId] = useState(1);
   const [modelType, setModelType] = useState("random_forest");
+  const [name, setName] = useState(() => generateModelName("random_forest"));
+  const [sensorId, setSensorId] = useState(1);
   const [trainSplit, setTrainSplit] = useState(0.8);
+  const [nEstimators, setNEstimators] = useState(100);
+  const [maxDepth, setMaxDepth] = useState(6);
   const [selectedModel, setSelectedModel] = useState<MLModelRow | null>(null);
   const [trainLog, setTrainLog] = useState<string[]>([]);
 
@@ -56,7 +64,7 @@ export default function ModelHubPage() {
         name,
         sensor_id: sensorId,
         model_type: modelType,
-        hyperparams: {},
+        hyperparams: { n_estimators: nEstimators, max_depth: maxDepth },
         train_val_split: trainSplit,
       });
       setTrainLog((log) => [
@@ -72,6 +80,8 @@ export default function ModelHubPage() {
         toast.success(`Model trained: ${data.model.version}`);
       }
       qc.invalidateQueries({ queryKey: ["models"] });
+      // Reset name so next run gets a fresh timestamp
+      setName(generateModelName(modelType));
     },
   });
 
@@ -118,7 +128,10 @@ export default function ModelHubPage() {
                 <label className="metric-label mb-1 block">Model Type</label>
                 <select
                   value={modelType}
-                  onChange={(e) => setModelType(e.target.value)}
+                  onChange={(e) => {
+                    setModelType(e.target.value);
+                    setName(generateModelName(e.target.value));
+                  }}
                   className="input w-full"
                 >
                   {MODEL_TYPES.map((m) => (
@@ -128,6 +141,38 @@ export default function ModelHubPage() {
                   ))}
                 </select>
               </div>
+
+              {/* Hyperparameters */}
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="metric-label mb-1 block">
+                    n_estimators
+                  </label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={500}
+                    step={10}
+                    value={nEstimators}
+                    onChange={(e) => setNEstimators(Number(e.target.value))}
+                    className="input w-full font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="metric-label mb-1 block">
+                    max_depth
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={maxDepth}
+                    onChange={(e) => setMaxDepth(Number(e.target.value))}
+                    className="input w-full font-mono"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="metric-label mb-1 block">
                   Train/Val split: <span className="text-nexus-accent font-mono">{trainSplit.toFixed(2)}</span>
@@ -257,7 +302,32 @@ export default function ModelHubPage() {
                 </Panel>
               </div>
 
-              <Panel title="Metadata">
+              {/* Feature importance / SHAP chart */}
+              {selectedModel.metrics_json.feature_importances &&
+                selectedModel.metrics_json.feature_importances.length > 0 && (
+                  <Panel title="Feature Importance (Gini / MDI)">
+                    <FeatureImportanceChart
+                      importances={selectedModel.metrics_json.feature_importances}
+                      names={selectedModel.metrics_json.feature_names}
+                    />
+                  </Panel>
+                )}
+
+              <Panel
+                title="Metadata"
+                action={
+                  <a
+                    href="http://localhost:5001"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded border transition-colors"
+                    style={{ color: "#A78BFA", borderColor: "#A78BFA40", background: "#A78BFA10" }}
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    MLflow
+                  </a>
+                }
+              >
                 <div className="grid grid-cols-2 gap-3 text-xs font-mono">
                   <div>
                     <div className="text-nexus-muted">Model Type</div>
@@ -265,7 +335,7 @@ export default function ModelHubPage() {
                   </div>
                   <div>
                     <div className="text-nexus-muted">Artifact Path</div>
-                    <div className="text-nexus-text truncate">{selectedModel.artifact_path}</div>
+                    <div className="text-nexus-text truncate">{selectedModel.artifact_path ?? "—"}</div>
                   </div>
                   <div>
                     <div className="text-nexus-muted">Trained At</div>
@@ -281,6 +351,16 @@ export default function ModelHubPage() {
                       {selectedModel.deployed_at ? formatDateTime(selectedModel.deployed_at) : "—"}
                     </div>
                   </div>
+                  {selectedModel.experiment?.hyperparams_json && (
+                    <div className="col-span-2">
+                      <div className="text-nexus-muted mb-1">Hyperparameters</div>
+                      <div className="bg-nexus-bg/60 rounded border border-nexus-border/50 px-2 py-1.5 text-[10px] font-mono text-nexus-text">
+                        {Object.entries(selectedModel.experiment.hyperparams_json)
+                          .map(([k, v]) => `${k}: ${v}`)
+                          .join("  ·  ")}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </Panel>
             </>
@@ -320,7 +400,7 @@ function ConfusionMatrix({ matrix }: { matrix: number[][] }) {
               className="w-28 h-20 flex items-center justify-center font-mono text-xl rounded border border-nexus-border"
               style={{
                 background: `rgba(0, 212, 170, ${val / max * 0.4})`,
-                color: val / max > 0.5 ? "#0a0f1e" : "#f9fafb",
+                color: val / max > 0.5 ? "#000000" : "#e5e5e5",
               }}
             >
               {val}
@@ -347,15 +427,78 @@ function LossCurve({ loss, valLoss }: { loss: number[]; valLoss?: number[] }) {
           <YAxis stroke="#6b7280" fontSize={10} />
           <Tooltip
             contentStyle={{
-              background: "#0a0f1e",
+              background: "#171717",
               border: "1px solid #1f2937",
               fontFamily: "JetBrains Mono",
               fontSize: "11px",
             }}
           />
-          <Line type="monotone" dataKey="loss" stroke="#00d4aa" strokeWidth={2} dot={false} />
+          <Line type="monotone" dataKey="loss" stroke="#f59e0b" strokeWidth={2} dot={false} />
           <Line type="monotone" dataKey="val_loss" stroke="#f59e0b" strokeWidth={2} dot={false} />
         </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function FeatureImportanceChart({
+  importances,
+  names,
+}: {
+  importances: number[];
+  names?: string[];
+}) {
+  // Build sorted top-15 list
+  const paired = importances.map((v, i) => ({
+    name: names?.[i] ?? `f${i}`,
+    importance: v,
+  }));
+  paired.sort((a, b) => b.importance - a.importance);
+  const top = paired.slice(0, 15);
+  const maxVal = top[0]?.importance ?? 1;
+
+  // Colour gradient: top feature = nexus-accent, fades toward muted
+  const barColor = (idx: number) => {
+    const ratio = 1 - idx / top.length;
+    const g = Math.round(212 * ratio);
+    return `rgb(0, ${g}, ${Math.round(170 * ratio)})`;
+  };
+
+  return (
+    <div className="h-[320px]">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={top} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
+          <CartesianGrid stroke="#1f2937" strokeDasharray="2 4" horizontal={false} />
+          <XAxis
+            type="number"
+            domain={[0, maxVal * 1.05]}
+            stroke="#6b7280"
+            fontSize={10}
+            tickFormatter={(v) => v.toFixed(3)}
+          />
+          <YAxis
+            type="category"
+            dataKey="name"
+            width={110}
+            stroke="#6b7280"
+            fontSize={9}
+            tick={{ fill: "#9ca3af", fontFamily: "JetBrains Mono" }}
+          />
+          <Tooltip
+            contentStyle={{
+              background: "#171717",
+              border: "1px solid #1f2937",
+              fontFamily: "JetBrains Mono",
+              fontSize: "11px",
+            }}
+            formatter={(v: number) => [v.toFixed(5), "importance"]}
+          />
+          <Bar dataKey="importance" radius={[0, 3, 3, 0]}>
+            {top.map((_, idx) => (
+              <Cell key={idx} fill={barColor(idx)} />
+            ))}
+          </Bar>
+        </BarChart>
       </ResponsiveContainer>
     </div>
   );
@@ -379,13 +522,13 @@ function RocCurve({ auc }: { auc: number }) {
           <YAxis stroke="#6b7280" fontSize={10} tickFormatter={(v) => v.toFixed(1)} />
           <Tooltip
             contentStyle={{
-              background: "#0a0f1e",
+              background: "#171717",
               border: "1px solid #1f2937",
               fontFamily: "JetBrains Mono",
               fontSize: "11px",
             }}
           />
-          <Line type="monotone" dataKey="tpr" stroke="#00d4aa" strokeWidth={2} dot={false} name={`AUC=${auc.toFixed(3)}`} />
+          <Line type="monotone" dataKey="tpr" stroke="#f59e0b" strokeWidth={2} dot={false} name={`AUC=${auc.toFixed(3)}`} />
           <Line type="monotone" dataKey="diag" stroke="#6b7280" strokeWidth={1} strokeDasharray="3 3" dot={false} name="Random" />
         </LineChart>
       </ResponsiveContainer>

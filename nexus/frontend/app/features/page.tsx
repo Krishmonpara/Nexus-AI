@@ -286,13 +286,13 @@ export default function FeaturesPage() {
                     />
                     <Tooltip
                       contentStyle={{
-                        background: "#0a0f1e",
+                        background: "#171717",
                         border: "1px solid #1f2937",
                         fontFamily: "JetBrains Mono",
                         fontSize: "11px",
                       }}
                     />
-                    <Bar dataKey="importance" fill="#00d4aa">
+                    <Bar dataKey="importance" fill="#f59e0b">
                       {importanceData.map((_, i) => (
                         <Cell key={i} fill={`hsl(${170 - i * 10}, 70%, ${50 - i * 2}%)`} />
                       ))}

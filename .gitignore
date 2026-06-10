@@ -1,1 +1,20 @@
+# OS
 .DS_Store
+
+# Claude local harness
+.claude/skills/
+.claude/worktrees/
+
+# Python
+**/__pycache__/
+*.pyc
+nexus/backend/celerybeat-schedule
+
+# Node / Next.js
+node_modules/
+.next/
+*.tsbuildinfo
+
+# Env
+.env
+.env.local

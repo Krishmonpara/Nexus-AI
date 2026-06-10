@@ -8,8 +8,28 @@ interface PlantMapProps {
   assets: Asset[];
 }
 
+// Spread assets evenly in a grid when location data is absent
+function fallbackPosition(index: number, total: number): { x: number; y: number } {
+  const cols = Math.ceil(Math.sqrt(total));
+  const col  = index % cols;
+  const row  = Math.floor(index / cols);
+  const padX = 60, padY = 80;
+  const cellW = (420 - padX * 2) / Math.max(cols - 1, 1);
+  const cellH = (320 - padY * 2) / Math.max(Math.ceil(total / cols) - 1, 1);
+  return { x: padX + col * cellW, y: padY + row * cellH };
+}
+
 export function PlantMap({ assets }: PlantMapProps) {
   const [hovered, setHovered] = useState<Asset | null>(null);
+
+  if (!assets || assets.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-[320px] rounded-lg border border-nexus-border/40 text-xs font-mono text-nexus-muted"
+        style={{ background: "radial-gradient(circle at center, #0d1424 0%, #0a0f1e 100%)" }}>
+        No assets to display
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-full">
@@ -36,8 +56,11 @@ export function PlantMap({ assets }: PlantMapProps) {
         <text x="50" y="200" fill="#6b7280" fontSize="9" fontFamily="JetBrains Mono">BAY B</text>
 
         {/* Asset nodes */}
-        {assets.map((a) => {
+        {assets.map((a, idx) => {
           const color = healthColor(a.health_score);
+          const fb    = fallbackPosition(idx, assets.length);
+          const cx    = a.location_x ?? fb.x;
+          const cy    = a.location_y ?? fb.y;
           return (
             <g
               key={a.id}
@@ -45,49 +68,13 @@ export function PlantMap({ assets }: PlantMapProps) {
               onMouseEnter={() => setHovered(a)}
               onMouseLeave={() => setHovered(null)}
             >
-              <circle
-                cx={a.location_x}
-                cy={a.location_y}
-                r={14}
-                fill={color}
-                opacity={0.2}
-                filter="url(#asset-glow)"
-              >
-                <animate
-                  attributeName="r"
-                  values="14;20;14"
-                  dur="2.5s"
-                  repeatCount="indefinite"
-                />
-                <animate
-                  attributeName="opacity"
-                  values="0.2;0.05;0.2"
-                  dur="2.5s"
-                  repeatCount="indefinite"
-                />
+              <circle cx={cx} cy={cy} r={14} fill={color} opacity={0.2} filter="url(#asset-glow)">
+                <animate attributeName="r"       values="14;20;14"      dur="2.5s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.2;0.05;0.2"  dur="2.5s" repeatCount="indefinite" />
               </circle>
-              <circle
-                cx={a.location_x}
-                cy={a.location_y}
-                r={8}
-                fill={color}
-                stroke="#0a0f1e"
-                strokeWidth={2}
-              />
-              <circle
-                cx={a.location_x}
-                cy={a.location_y}
-                r={3}
-                fill="#f9fafb"
-              />
-              <text
-                x={a.location_x}
-                y={a.location_y + 26}
-                textAnchor="middle"
-                fill="#6b7280"
-                fontSize="8"
-                fontFamily="JetBrains Mono"
-              >
+              <circle cx={cx} cy={cy} r={8} fill={color} stroke="#0a0f1e" strokeWidth={2} />
+              <circle cx={cx} cy={cy} r={3} fill="#f9fafb" />
+              <text x={cx} y={cy + 26} textAnchor="middle" fill="#6b7280" fontSize="8" fontFamily="JetBrains Mono">
                 {a.name}
               </text>
             </g>
@@ -103,9 +90,9 @@ export function PlantMap({ assets }: PlantMapProps) {
             {hovered.status}
           </div>
           <div className="font-mono text-nexus-accent">
-            Health: {hovered.health_score.toFixed(1)}%
+            Health: {(hovered.health_score ?? 0).toFixed(1)}%
           </div>
-          <div className="text-nexus-muted">{hovered.asset_type} · {hovered.model_number}</div>
+          <div className="text-nexus-muted">{hovered.asset_type} · {hovered.model_number ?? "—"}</div>
         </div>
       )}
     </div>

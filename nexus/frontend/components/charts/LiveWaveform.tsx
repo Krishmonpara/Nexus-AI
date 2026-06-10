@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   CartesianGrid,
   Legend,
@@ -11,23 +12,119 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { nexusApi } from "@/lib/api/client";
 
-interface SeriesPoint {
+const LINE_COLORS = ["#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ef4444"];
+
+interface LivePoint {
   t: number;
-  s1: number;
-  s2: number;
-  s3: number;
+  [key: string]: number;
 }
 
-/** Animated live waveform with 3 simulated sensors — runs client-side. */
-export function LiveWaveform() {
-  const [data, setData] = useState<SeriesPoint[]>([]);
+interface LiveSeries {
+  sensorId: number;
+  name: string;
+  unit: string;
+}
+
+export interface SensorMeta {
+  id: number;
+  name: string;
+  unit?: string;
+}
+
+interface Props {
+  /** If provided, fetch real telemetry for these sensor IDs. Falls back to simulation. */
+  sensorIds?: number[];
+  /** Optional sensor metadata for display names. Derived from sensorIds when absent. */
+  sensors?: SensorMeta[];
+}
+
+/** Live waveform that shows real telemetry when sensorIds are provided,
+ *  or falls back to animated simulation data. */
+export function LiveWaveform({ sensorIds, sensors }: Props) {
+  const hasReal = !!sensorIds && sensorIds.length > 0;
+  return hasReal ? (
+    <RealWaveform sensorIds={sensorIds!} sensorMeta={sensors} />
+  ) : (
+    <SimulatedWaveform />
+  );
+}
+
+// ── Real telemetry waveform ───────────────────────────────────────────────────
+
+function RealWaveform({
+  sensorIds,
+  sensorMeta: sensorMetaProp,
+}: {
+  sensorIds: number[];
+  sensorMeta?: SensorMeta[];
+}) {
+  const ids = sensorIds.slice(0, 4); // cap at 4 series for legibility
+
+  // Build display names: prefer passed-in metadata, fall back to "Sensor #X"
+  const sensorMeta: LiveSeries[] = ids.map((id) => {
+    const meta = sensorMetaProp?.find((s) => s.id === id);
+    return { sensorId: id, name: meta?.name ?? `Sensor #${id}`, unit: meta?.unit ?? "" };
+  });
+
+  // Poll telemetry every 15 s — last 30 minutes at 1-minute resolution
+  const { data: telemetryMap } = useQuery({
+    queryKey: ["waveform-telemetry", ids],
+    queryFn: async () => {
+      const now = new Date();
+      const from = new Date(now.getTime() - 30 * 60 * 1000);
+      const results = await Promise.all(
+        ids.map((id) =>
+          nexusApi.telemetry.query(id, from, now, "1m").then((r) => ({
+            sensorId: id,
+            points: r.data?.points ?? [],
+          }))
+        )
+      );
+      return results;
+    },
+    refetchInterval: 15_000,
+  });
+
+  // Merge series into a unified time-keyed array
+  const merged: LivePoint[] = [];
+  if (telemetryMap && telemetryMap.length > 0) {
+    // Use first sensor as time backbone
+    const backbone = telemetryMap[0].points;
+    backbone.forEach((p) => {
+      const row: LivePoint = { t: new Date(p.t).getTime() };
+      telemetryMap.forEach(({ sensorId, points }) => {
+        const match = points.find((q) => q.t === p.t);
+        row[`s${sensorId}`] = match?.v ?? 0;
+      });
+      merged.push(row);
+    });
+  }
+
+  const series = sensorMeta ?? ids.map((id) => ({ sensorId: id, name: `S#${id}`, unit: "" }));
+
+  return (
+    <WaveformChart
+      data={merged}
+      series={series.map((s, i) => ({
+        key: `s${s.sensorId}`,
+        name: s.name,
+        color: LINE_COLORS[i % LINE_COLORS.length],
+      }))}
+    />
+  );
+}
+
+// ── Simulated waveform ────────────────────────────────────────────────────────
+
+function SimulatedWaveform() {
+  const [data, setData] = useState<LivePoint[]>([]);
   const phaseRef = useRef(0);
 
   useEffect(() => {
-    // Seed with 60 points
     const now = Date.now();
-    const seed: SeriesPoint[] = [];
+    const seed: LivePoint[] = [];
     for (let i = 59; i >= 0; i--) {
       const p = (60 - i) * 0.15;
       seed.push({
@@ -58,28 +155,49 @@ export function LiveWaveform() {
   }, []);
 
   return (
+    <WaveformChart
+      data={data}
+      series={[
+        { key: "s1", name: "Turbine A1 / Vib",          color: "#f59e0b" },
+        { key: "s2", name: "Compressor B1 / Pressure",   color: "#22c55e" },
+        { key: "s3", name: "Motor M1 / Temp",             color: "#3b82f6" },
+      ]}
+    />
+  );
+}
+
+// ── Shared chart renderer ─────────────────────────────────────────────────────
+
+function WaveformChart({
+  data,
+  series,
+}: {
+  data: LivePoint[];
+  series: { key: string; name: string; color: string }[];
+}) {
+  return (
     <div className="w-full h-64">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-          <defs>
-            <linearGradient id="grid-glow" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#00d4aa" stopOpacity={0.08} />
-              <stop offset="100%" stopColor="#00d4aa" stopOpacity={0} />
-            </linearGradient>
-          </defs>
           <CartesianGrid stroke="#1f2937" strokeDasharray="2 4" />
           <XAxis
             dataKey="t"
             stroke="#6b7280"
             fontSize={10}
-            tickFormatter={(v) => new Date(v).toLocaleTimeString("en-US", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+            tickFormatter={(v) =>
+              new Date(v).toLocaleTimeString("en-US", {
+                hour12: false,
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+              })
+            }
             tick={{ fill: "#6b7280", fontFamily: "JetBrains Mono" }}
           />
           <YAxis
             stroke="#6b7280"
             fontSize={10}
             tick={{ fill: "#6b7280", fontFamily: "JetBrains Mono" }}
-            domain={[0, 110]}
           />
           <Tooltip
             contentStyle={{
@@ -92,33 +210,18 @@ export function LiveWaveform() {
             labelFormatter={(v) => new Date(v as number).toLocaleTimeString()}
           />
           <Legend wrapperStyle={{ fontSize: "11px", fontFamily: "JetBrains Mono" }} />
-          <Line
-            type="monotone"
-            dataKey="s1"
-            name="Turbine A1 / Vib"
-            stroke="#00d4aa"
-            strokeWidth={2}
-            dot={false}
-            isAnimationActive={false}
-          />
-          <Line
-            type="monotone"
-            dataKey="s2"
-            name="Compressor B1 / Pressure"
-            stroke="#f59e0b"
-            strokeWidth={2}
-            dot={false}
-            isAnimationActive={false}
-          />
-          <Line
-            type="monotone"
-            dataKey="s3"
-            name="Motor M1 / Temp"
-            stroke="#3b82f6"
-            strokeWidth={2}
-            dot={false}
-            isAnimationActive={false}
-          />
+          {series.map(({ key, name, color }) => (
+            <Line
+              key={key}
+              type="monotone"
+              dataKey={key}
+              name={name}
+              stroke={color}
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={false}
+            />
+          ))}
         </LineChart>
       </ResponsiveContainer>
     </div>

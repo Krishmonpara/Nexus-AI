@@ -31,6 +31,9 @@ def wait_for_db(max_retries: int = 30) -> None:
 
 
 def create_extensions_and_tables() -> None:
+    # TimescaleDB extension — must exist before Alembic creates the telemetry
+    # table, and before create_hypertable runs. Raw SQL because it's a
+    # superuser DDL that lives outside Alembic's scope.
     with sync_engine.begin() as conn:
         try:
             conn.execute(text("CREATE EXTENSION IF NOT EXISTS timescaledb"))
@@ -38,11 +41,24 @@ def create_extensions_and_tables() -> None:
         except Exception as e:  # noqa: BLE001
             print(f"[startup] TimescaleDB extension skipped: {e}")
 
-    # Create all tables
-    Base.metadata.create_all(bind=sync_engine)
-    print("[startup] Tables created")
+    # Run all pending Alembic migrations (replaces bare create_all).
+    # On a fresh DB this applies the initial schema; on an existing DB it
+    # applies only migrations newer than the current alembic_version stamp.
+    try:
+        from alembic import command as alembic_command
+        from alembic.config import Config as AlembicConfig
 
-    # Convert telemetry to hypertable (safe — no-op if already)
+        alembic_cfg = AlembicConfig("/app/alembic.ini")
+        alembic_command.upgrade(alembic_cfg, "head")
+        print("[startup] Alembic migrations applied")
+    except Exception as e:  # noqa: BLE001
+        # Fall back to create_all so a missing alembic.ini never blocks startup.
+        print(f"[startup] Alembic upgrade failed ({e}), falling back to create_all")
+        Base.metadata.create_all(bind=sync_engine)
+        print("[startup] Tables created via create_all fallback")
+
+    # Convert telemetry to hypertable (idempotent — safe to call on every start).
+    # Must happen AFTER the table exists (i.e. after migrations run).
     with sync_engine.begin() as conn:
         try:
             conn.execute(

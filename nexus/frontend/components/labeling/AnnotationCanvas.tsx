@@ -183,16 +183,16 @@ export function AnnotationCanvas({
           y={20}
           width={Math.abs(selection.end - selection.start)}
           height={height - 40}
-          fill="#00d4aa"
+          fill="#f59e0b"
           opacity={0.2}
-          stroke="#00d4aa"
+          stroke="#f59e0b"
           strokeWidth={1}
           strokeDasharray="3 3"
         />
       )}
 
       {/* Signal path */}
-      <path d={path} fill="none" stroke="#00d4aa" strokeWidth="1.8" />
+      <path d={path} fill="none" stroke="#f59e0b" strokeWidth="1.8" />
 
       {/* Hover cursor */}
       {hoverX != null && !selection && (

@@ -36,7 +36,7 @@ interface TimeSeriesChartProps {
   unit?: string;
 }
 
-const COLORS = ["#00d4aa", "#f59e0b", "#3b82f6", "#a855f7", "#ef4444"];
+const COLORS = ["#f59e0b", "#f59e0b", "#3b82f6", "#a855f7", "#ef4444"];
 
 export function TimeSeriesChart({
   series,
@@ -130,7 +130,7 @@ export function TimeSeriesChart({
             <Brush
               dataKey="t"
               height={24}
-              stroke="#00d4aa"
+              stroke="#f59e0b"
               fill="#0d1424"
               tickFormatter={(v) => new Date(v).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
             />

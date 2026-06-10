@@ -10,6 +10,7 @@ from app.api.v1 import (
     labels,
     ml_models,
     plants,
+    stats,
     telemetry,
     ws,
 )
@@ -25,5 +26,6 @@ api_router.include_router(features.router, prefix="/features", tags=["features"]
 api_router.include_router(ml_models.router, prefix="/models", tags=["models"])
 api_router.include_router(alerts.router, prefix="/alerts", tags=["alerts"])
 api_router.include_router(ai.router, prefix="/ai", tags=["ai"])
+api_router.include_router(stats.router, prefix="/stats", tags=["stats"])
 
 ws_router = ws.router

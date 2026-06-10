@@ -35,4 +35,5 @@ class AlertRule(Base):
     rule_type: Mapped[str] = mapped_column(String(100), default="threshold")
     threshold_value: Mapped[float] = mapped_column(Float, nullable=False)
     comparison_op: Mapped[str] = mapped_column(String(10), default=">")
+    severity: Mapped[str] = mapped_column(String(10), default="P3")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)

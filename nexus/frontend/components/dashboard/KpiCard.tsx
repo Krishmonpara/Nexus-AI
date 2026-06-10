@@ -10,7 +10,7 @@ interface KpiCardProps {
   accent?: string;
 }
 
-export function KpiCard({ label, value, delta, deltaDir, icon: Icon, accent = "#00d4aa" }: KpiCardProps) {
+export function KpiCard({ label, value, delta, deltaDir, icon: Icon, accent = "#f59e0b" }: KpiCardProps) {
   return (
     <div className="panel p-4 relative overflow-hidden group">
       <div

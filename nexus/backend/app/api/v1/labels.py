@@ -14,6 +14,30 @@ from app.schemas.label import LabelCreate, LabelResponse, LabelUpdate
 router = APIRouter()
 
 
+@router.post("/sessions/ensure")
+async def ensure_session(sensor_id: int, db: AsyncSession = Depends(get_db)):
+    """Get or create a default label session for a sensor.
+
+    Returns the first existing session for the sensor, or creates one named
+    "Default Session" if none exists. Idempotent — safe to call on every page load.
+    """
+    existing = (
+        await db.execute(
+            select(LabelSession)
+            .where(LabelSession.sensor_id == sensor_id)
+            .order_by(LabelSession.id)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if existing:
+        return ok({"id": existing.id, "sensor_id": existing.sensor_id, "name": existing.name})
+
+    session = LabelSession(sensor_id=sensor_id, name="Default Session")
+    db.add(session)
+    await db.flush()
+    return ok({"id": session.id, "sensor_id": session.sensor_id, "name": session.name})
+
+
 @router.post("")
 async def create_label(payload: LabelCreate, db: AsyncSession = Depends(get_db)):
     # Ensure session exists (auto-create if sent with negative id)

@@ -1,16 +1,26 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Download } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, TrendingDown, TrendingUp, Minus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { TimeSeriesChart } from "@/components/charts/TimeSeriesChart";
 import { Panel } from "@/components/ui/Panel";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { nexusApi, type Asset, type Plant, type Sensor } from "@/lib/api/client";
+import { nexusApi, type Asset, type Plant, type Sensor, type SensorQualityData } from "@/lib/api/client";
 import { cn, formatNumber } from "@/lib/utils";
 
-const COLORS = ["#00d4aa", "#f59e0b", "#3b82f6", "#a855f7", "#ef4444"];
+const COLORS = ["#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ef4444"];
 const RANGES = [
   { label: "1h", minutes: 60 },
   { label: "6h", minutes: 360 },
@@ -34,7 +44,7 @@ export default function TelemetryExplorerPage() {
     queryFn: async () => (await nexusApi.assets.list()).data ?? [],
   });
 
-  const { data: sensorsByAsset } = useQuery({
+  const { data: sensorsByAsset, isLoading: sensorsLoading } = useQuery({
     queryKey: ["sensors-by-asset", selectedAsset],
     enabled: !!selectedAsset,
     queryFn: async () => {
@@ -102,6 +112,31 @@ export default function TelemetryExplorerPage() {
     },
   });
 
+  // Quality snapshots + forecast for the primary selected sensor only
+  const primarySensor = selectedSensors[0] ?? null;
+  const primaryAsset  = selectedAsset;
+
+  const { data: qualityData } = useQuery({
+    queryKey: ["sensor-quality", primarySensor],
+    enabled: !!primarySensor,
+    queryFn: async () => {
+      if (!primarySensor) return null as SensorQualityData | null;
+      return (await nexusApi.telemetry.quality(primarySensor)).data ?? null;
+    },
+    refetchInterval: 5 * 60_000, // match beat cadence
+  });
+
+  const { data: forecastData, isLoading: forecastLoading } = useQuery({
+    queryKey: ["sensor-forecast", primaryAsset, primarySensor],
+    enabled: !!primarySensor && !!primaryAsset,
+    queryFn: async () => {
+      if (!primarySensor || !primaryAsset) return null;
+      return (await nexusApi.forecast.get(primaryAsset, primarySensor, 12)).data ?? null;
+    },
+    refetchInterval: 15 * 60_000,
+    retry: false,
+  });
+
   const chartSeries = useMemo(() => {
     if (!seriesData || !sensorsByAsset) return [];
     return seriesData.map((sd, i) => {
@@ -158,6 +193,7 @@ export default function TelemetryExplorerPage() {
                 plant={plant}
                 assets={(assets ?? []).filter((a) => a.plant_id === plant.id)}
                 sensorsByAsset={sensorsByAsset ?? []}
+                sensorsLoading={sensorsLoading}
                 selectedAsset={selectedAsset}
                 setSelectedAsset={setSelectedAsset}
                 selectedSensors={selectedSensors}
@@ -228,6 +264,123 @@ export default function TelemetryExplorerPage() {
             </div>
           </Panel>
 
+          {/* Data Quality panel — only shown when a sensor is selected */}
+          {primarySensor && (
+            <Panel title="Data Quality">
+              {qualityData?.overall_score != null ? (
+                <div className="space-y-2 text-xs font-mono">
+                  {/* Overall score bar */}
+                  <div>
+                    <div className="flex justify-between mb-0.5">
+                      <span className="text-nexus-muted">Overall</span>
+                      <span
+                        style={{
+                          color:
+                            qualityData.overall_score >= 80
+                              ? "#22c55e"
+                              : qualityData.overall_score >= 50
+                              ? "#f59e0b"
+                              : "#ef4444",
+                        }}
+                      >
+                        {qualityData.overall_score.toFixed(1)}
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-nexus-border overflow-hidden">
+                      <div
+                        className="h-full transition-all"
+                        style={{
+                          width: `${qualityData.overall_score}%`,
+                          background:
+                            qualityData.overall_score >= 80
+                              ? "#22c55e"
+                              : qualityData.overall_score >= 50
+                              ? "#f59e0b"
+                              : "#ef4444",
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <StatPair
+                    label="completeness"
+                    value={qualityData.completeness != null ? `${(qualityData.completeness * 100).toFixed(1)}%` : "—"}
+                  />
+                  <StatPair
+                    label="freshness"
+                    value={
+                      qualityData.freshness_seconds != null
+                        ? qualityData.freshness_seconds < 120
+                          ? `${qualityData.freshness_seconds.toFixed(0)}s`
+                          : `${(qualityData.freshness_seconds / 60).toFixed(1)}m`
+                        : "—"
+                    }
+                    accent={
+                      qualityData.freshness_seconds != null &&
+                      qualityData.freshness_seconds < 120
+                    }
+                  />
+                  <StatPair
+                    label="noise rate"
+                    value={
+                      qualityData.noise_rate != null
+                        ? `${(qualityData.noise_rate * 100).toFixed(1)}%`
+                        : "—"
+                    }
+                  />
+                  <StatPair
+                    label="samples"
+                    value={qualityData.sample_count != null ? formatNumber(qualityData.sample_count, 0) : "—"}
+                  />
+                </div>
+              ) : (
+                <div className="text-xs text-nexus-muted">
+                  Pending first quality run (every 5 min)
+                </div>
+              )}
+            </Panel>
+          )}
+
+          {/* 12-hour Holt's forecast panel */}
+          {primarySensor && (
+            <Panel
+              title="12h Forecast"
+              action={
+                forecastData && (
+                  <div className="flex items-center gap-1 text-[10px] font-mono">
+                    {forecastData.trend_direction === "up" ? (
+                      <TrendingUp className="w-3 h-3 text-nexus-accent" />
+                    ) : forecastData.trend_direction === "down" ? (
+                      <TrendingDown className="w-3 h-3 text-red-400" />
+                    ) : (
+                      <Minus className="w-3 h-3 text-nexus-muted" />
+                    )}
+                    <span
+                      className={
+                        forecastData.trend_direction === "up"
+                          ? "text-nexus-accent"
+                          : forecastData.trend_direction === "down"
+                          ? "text-red-400"
+                          : "text-nexus-muted"
+                      }
+                    >
+                      {forecastData.trend_direction}
+                    </span>
+                  </div>
+                )
+              }
+            >
+              {forecastLoading ? (
+                <Skeleton className="h-[160px]" />
+              ) : !forecastData ? (
+                <div className="text-xs text-nexus-muted text-center py-6">
+                  Insufficient data (need ≥ 4 telemetry buckets)
+                </div>
+              ) : (
+                <ForecastMiniChart forecastData={forecastData} />
+              )}
+            </Panel>
+          )}
+
           <Panel title="Rolling Statistics">
             {statsData && statsData.length > 0 ? (
               <div className="space-y-3">
@@ -259,6 +412,94 @@ export default function TelemetryExplorerPage() {
   );
 }
 
+function ForecastMiniChart({ forecastData }: { forecastData: import("@/lib/api/client").ForecastResult }) {
+  // Combine last 12 history points + all forecast points for a single chart
+  const historyPoints = forecastData.history.slice(-12).map((p: { t: string; v: number }) => ({
+    t: new Date(p.t).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false }),
+    actual: p.v,
+    yhat: null as number | null,
+    yhat_lo: null as number | null,
+    yhat_hi: null as number | null,
+    isForecast: false,
+  }));
+
+  const forecastPoints = forecastData.forecast.map((p: { t: string; yhat: number; yhat_lo: number; yhat_hi: number }) => ({
+    t: new Date(p.t).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false }),
+    actual: null as number | null,
+    yhat: p.yhat,
+    yhat_lo: p.yhat_lo,
+    yhat_hi: p.yhat_hi,
+    isForecast: true,
+  }));
+
+  const chartData = [...historyPoints, ...forecastPoints];
+  const splitIdx = historyPoints.length;
+
+  return (
+    <div className="h-[160px]">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={chartData} margin={{ left: 0, right: 4, top: 4, bottom: 0 }}>
+          <defs>
+            <linearGradient id="bandGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.15} />
+              <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.02} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid stroke="#1f2937" strokeDasharray="2 4" />
+          <XAxis dataKey="t" stroke="#6b7280" fontSize={9} interval="preserveStartEnd" />
+          <YAxis stroke="#6b7280" fontSize={9} width={36} tickFormatter={(v) => v?.toFixed(1)} />
+          <Tooltip
+            contentStyle={{
+              background: "#171717",
+              border: "1px solid #404040",
+              fontFamily: "JetBrains Mono",
+              fontSize: "10px",
+            }}
+          />
+          {/* Confidence band */}
+          <Area
+            type="monotone"
+            dataKey="yhat_hi"
+            stroke="none"
+            fill="url(#bandGrad)"
+            isAnimationActive={false}
+          />
+          <Area
+            type="monotone"
+            dataKey="yhat_lo"
+            stroke="none"
+            fill="#060621"
+            isAnimationActive={false}
+          />
+          {/* Actual history */}
+          <Area
+            type="monotone"
+            dataKey="actual"
+            stroke="#f59e0b"
+            strokeWidth={1.5}
+            fill="none"
+            dot={false}
+            isAnimationActive={false}
+          />
+          {/* Forecast line */}
+          <Area
+            type="monotone"
+            dataKey="yhat"
+            stroke="#f59e0b"
+            strokeWidth={1.5}
+            strokeDasharray="4 3"
+            fill="none"
+            dot={false}
+            isAnimationActive={false}
+          />
+          {/* Divider between history and forecast */}
+          <ReferenceLine x={chartData[splitIdx - 1]?.t} stroke="#6b7280" strokeDasharray="2 2" />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 function StatPair({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
     <div className="flex items-center justify-between">
@@ -272,6 +513,7 @@ function PlantNode({
   plant,
   assets,
   sensorsByAsset,
+  sensorsLoading,
   selectedAsset,
   setSelectedAsset,
   selectedSensors,
@@ -280,6 +522,7 @@ function PlantNode({
   plant: Plant;
   assets: Asset[];
   sensorsByAsset: Sensor[];
+  sensorsLoading: boolean;
   selectedAsset: number | null;
   setSelectedAsset: (id: number) => void;
   selectedSensors: number[];
@@ -294,9 +537,13 @@ function PlantNode({
       >
         {open ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
         <span>{plant.name}</span>
+        <span className="ml-auto text-[9px] font-normal text-nexus-muted">{assets.length}</span>
       </button>
       {open && (
         <div className="ml-3 border-l border-nexus-border/50 pl-1 space-y-0.5">
+          {assets.length === 0 && (
+            <div className="px-2 py-1 text-[10px] font-mono text-nexus-muted italic">No assets</div>
+          )}
           {assets.map((a) => (
             <div key={a.id}>
               <button
@@ -308,32 +555,45 @@ function PlantNode({
                 )}
                 onClick={() => setSelectedAsset(a.id)}
               >
-                <span className="font-mono">{a.name}</span>
+                <ChevronRight className={cn("w-2.5 h-2.5 transition-transform shrink-0", selectedAsset === a.id && "rotate-90")} />
+                <span className="font-mono truncate">{a.name}</span>
               </button>
-              {selectedAsset === a.id && sensorsByAsset && (
+              {selectedAsset === a.id && (
                 <div className="ml-4 border-l border-nexus-border/50 pl-1 space-y-0.5">
-                  {sensorsByAsset.map((s) => (
-                    <button
-                      key={s.id}
-                      className={cn(
-                        "flex items-center gap-2 px-2 py-1 w-full text-left text-[11px] rounded font-mono transition-colors",
-                        selectedSensors.includes(s.id)
-                          ? "text-nexus-accent bg-nexus-accent/5"
-                          : "text-nexus-muted hover:text-nexus-text hover:bg-nexus-border/30"
-                      )}
-                      onClick={() => toggleSensor(s.id)}
-                    >
-                      <span
+                  {sensorsLoading ? (
+                    <div className="px-2 py-1 text-[10px] font-mono text-nexus-muted flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-nexus-accent animate-pulse_dot" />
+                      Loading sensors…
+                    </div>
+                  ) : sensorsByAsset.length === 0 ? (
+                    <div className="px-2 py-1 text-[10px] font-mono text-nexus-muted italic">No sensors</div>
+                  ) : (
+                    sensorsByAsset.map((s) => (
+                      <button
+                        key={s.id}
                         className={cn(
-                          "w-2 h-2 rounded-sm border",
+                          "flex items-center gap-2 px-2 py-1 w-full text-left text-[11px] rounded font-mono transition-colors",
                           selectedSensors.includes(s.id)
-                            ? "bg-nexus-accent border-nexus-accent"
-                            : "border-nexus-muted"
+                            ? "text-nexus-accent bg-nexus-accent/5"
+                            : "text-nexus-muted hover:text-nexus-text hover:bg-nexus-border/30"
                         )}
-                      />
-                      {s.name}
-                    </button>
-                  ))}
+                        onClick={() => toggleSensor(s.id)}
+                      >
+                        <span
+                          className={cn(
+                            "w-2 h-2 rounded-sm border shrink-0",
+                            selectedSensors.includes(s.id)
+                              ? "bg-nexus-accent border-nexus-accent"
+                              : "border-nexus-muted"
+                          )}
+                        />
+                        <span className="truncate">{s.name}</span>
+                        {s.unit && (
+                          <span className="ml-auto text-[9px] text-nexus-muted shrink-0">{s.unit}</span>
+                        )}
+                      </button>
+                    ))
+                  )}
                 </div>
               )}
             </div>

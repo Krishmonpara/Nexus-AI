@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,6 +9,8 @@ from app.models.sensor import Sensor
 from app.schemas.asset import AssetDetail, AssetResponse
 from app.schemas.common import err, ok
 from app.schemas.sensor import SensorResponse
+from app.services.forecast_service import forecast_sensor
+from app.services.kpi_service import compute_asset_kpis
 
 router = APIRouter()
 
@@ -61,3 +63,48 @@ async def asset_sensors(asset_id: int, db: AsyncSession = Depends(get_db)):
     )
     sensors = result.scalars().all()
     return ok([SensorResponse.model_validate(s).model_dump(mode="json") for s in sensors])
+
+
+@router.get("/{asset_id}/forecast")
+async def asset_forecast(
+    asset_id: int,
+    sensor_id: int = Query(..., description="Sensor to forecast"),
+    horizon_hours: int = Query(12, ge=1, le=48, description="Forecast horizon 1–48 h"),
+    alpha: float = Query(0.3, ge=0.01, le=0.99),
+    beta: float = Query(0.1, ge=0.01, le=0.99),
+    db: AsyncSession = Depends(get_db),
+):
+    """Forecast a sensor's signal up to 48 h ahead using Holt's double
+    exponential smoothing trained on the last 24 h of telemetry.
+
+    Returns history (15-min buckets), point forecast, and 95 % confidence band.
+    """
+    asset = (await db.execute(select(Asset).where(Asset.id == asset_id))).scalar_one_or_none()
+    if not asset:
+        return err("NOT_FOUND", "Asset not found")
+
+    result = await forecast_sensor(
+        sensor_id=sensor_id,
+        db=db,
+        horizon_hours=horizon_hours,
+        alpha=alpha,
+        beta=beta,
+    )
+    if result is None:
+        return err("INSUFFICIENT_DATA", "Not enough telemetry data to forecast (need ≥ 4 buckets)")
+
+    return ok(result)
+
+
+@router.get("/{asset_id}/kpis")
+async def asset_kpis(asset_id: int, db: AsyncSession = Depends(get_db)):
+    """Return OEE, MTBF, MTTR, Availability, Performance, Quality for a single asset.
+
+    All values are derived from real alert history and sensor quality data over
+    the last 90 days.
+    """
+    asset = (await db.execute(select(Asset).where(Asset.id == asset_id))).scalar_one_or_none()
+    if not asset:
+        return err("NOT_FOUND", "Asset not found")
+    kpis = await compute_asset_kpis(asset_id, db)
+    return ok(kpis)
