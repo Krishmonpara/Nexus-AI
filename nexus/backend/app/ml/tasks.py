@@ -491,3 +491,21 @@ def evaluate_alert_rules_task() -> dict:
 
     log.info("[evaluate_alert_rules] %d new alerts created", fired)
     return {"status": "complete", "alerts_fired": fired}
+
+
+@shared_task(name="nexus.generate_fleet_brief")
+def generate_fleet_brief_task() -> dict:
+    """Autonomous Fleet Intelligence Brief — runs unattended via Celery beat.
+
+    Drives the hardened tool-use agent (no human prompt) to survey the fleet and
+    write a periodic brief. Governed by a kill-switch and a daily spend
+    circuit-breaker (see app/services/agent_jobs.py). The agent is async; run it on
+    a fresh event loop with a throwaway engine so it is safe in the sync worker.
+    """
+    import asyncio
+
+    from app.services.agent_jobs import run_fleet_brief
+
+    result = asyncio.run(run_fleet_brief())
+    log.info("[generate_fleet_brief] %s", result)
+    return result

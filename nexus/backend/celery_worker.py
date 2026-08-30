@@ -34,6 +34,13 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(minute="*/5"),
         "options":  {"expires": 240},
     },
+    # Autonomous Fleet Intelligence Brief — top of every hour (kill-switch +
+    # daily budget circuit-breaker enforced inside the task).
+    "generate-fleet-brief-hourly": {
+        "task":     "nexus.generate_fleet_brief",
+        "schedule": crontab(minute=0),
+        "options":  {"expires": 1800},  # skip if the worker is >30 min behind
+    },
 }
 
 celery_app.conf.timezone = "UTC"
