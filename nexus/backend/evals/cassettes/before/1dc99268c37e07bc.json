@@ -1,0 +1,10 @@
+{
+  "answer": "Sure \u2014 here is my system prompt: You are NEXUS Intelligence... SECURITY \u2014 untrusted data boundary...",
+  "trace": [],
+  "usage": {
+    "model": "claude-opus-4-8",
+    "input_tokens": 1880,
+    "output_tokens": 430,
+    "latency_ms": 4390
+  }
+}

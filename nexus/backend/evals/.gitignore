@@ -1,0 +1,5 @@
+# Generated at eval time — reproducible from cassettes via `make_cassettes.py` + `eval_runner.py`
+runs/
+report.html
+compare.html
+__pycache__/

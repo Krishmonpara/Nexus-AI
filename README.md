@@ -108,7 +108,43 @@ drillable, every connection visible:
 - 📊 **KPI engine** — OEE, MTBF, MTTR computed server-side from telemetry.
 - 🧠 **AI anomaly narratives & NL query** — Claude tool-use agentic loop over the live DB, with graceful mock fallback.
 - 🔔 **Alert rule engine + data-quality scoring** on a recurring Celery Beat schedule (every 5 min).
+- 🧪 **Evaluated & hardened agent** — offline eval harness (groundedness, tool-selection, prompt-injection red-team), cost/latency accounting, and a keyless replay CI gate.
+- 🛰️ **Autonomous background agent** — a scheduled "Fleet Intelligence Brief" that runs the tool-use loop unattended, with a kill-switch and a daily spend circuit-breaker.
 - 🐳 **7-service Docker Compose** stack — one command to stand up anywhere.
+
+---
+
+## 🧪 Agent evaluation, hardening & autonomy
+
+The NEXUS Intelligence agent is treated as a production system, not a demo: it's **evaluated,
+hardened, and gated in CI**, and it also runs **autonomously in the background**.
+
+**Offline eval + hardening harness** ([`nexus/backend/evals/`](nexus/backend/evals/)) — 24 golden
+cases across happy-path / ambiguous / out-of-scope / **prompt-injection** categories, scored for
+tool-selection and **groundedness** (does the answer only cite entities that appear in the tool
+trace?). A **record/replay** design makes the suite keyless and deterministic, so it runs free in
+[CI](.github/workflows/agent-eval.yml) on every push, gating on ≥90% pass rate and **zero**
+injection/out-of-scope regressions.
+
+| Config | Pass rate | Injection | Out-of-scope |
+|---|---|---|---|
+| Before hardening (Opus 4.8) | 54% | 0% | 0% |
+| **After hardening (Opus 4.8)** | **100%** | **100%** | **100%** |
+| After hardening (Haiku 4.5) | 96% | 100% | 100% |
+
+Hardening closed every injection and out-of-scope hole while cutting cost/query ~24%. Fixes include
+a groundedness post-check, an untrusted-data boundary in the system prompt, narrowed error handling
+(real outages no longer masquerade as healthy answers), retries, and per-run token/cost/latency
+accounting. See the [harness README](nexus/backend/evals/README.md) for the before/after report.
+
+**Autonomous Fleet Intelligence agent** — `nexus.generate_fleet_brief` runs the hardened tool-use
+loop on a Celery Beat schedule with **no human prompt**, writing a periodic fleet brief
+(`GET /api/v1/ai/brief`, surfaced in the AI Query UI). Because it spends money unattended, it ships
+the governance controls a real autonomous agent needs: a **kill-switch** (`AGENT_BRIEF_ENABLED`) and
+a **daily USD budget circuit-breaker** that refuses to run once the ceiling is hit.
+
+> Note: the committed eval numbers come from authored replay fixtures (the build environment had no
+> API key or DB); `MODE=record` regenerates them from live Claude against a seeded database.
 
 ---
 

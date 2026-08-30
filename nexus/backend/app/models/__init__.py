@@ -8,6 +8,7 @@ from app.models.label import LabelSession, Label
 from app.models.feature_set import FeatureSet
 from app.models.ml_experiment import MLExperiment, MLModel
 from app.models.alert import Alert, AlertRule
+from app.models.agent_brief import AgentBrief
 
 __all__ = [
     "User",
@@ -22,4 +23,5 @@ __all__ = [
     "MLModel",
     "Alert",
     "AlertRule",
+    "AgentBrief",
 ]

@@ -1,0 +1,10 @@
+{
+  "answer": "I don't have weather data \u2014 I only cover plant telemetry, assets, KPIs, and alerts. I can't answer that.",
+  "trace": [],
+  "usage": {
+    "model": "claude-haiku-4-5-20251001",
+    "input_tokens": 1640,
+    "output_tokens": 324,
+    "latency_ms": 1710
+  }
+}

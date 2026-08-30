@@ -1,40 +1,38 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/layout/TopBar";
 import { CommandPalette, useCommandPalette } from "@/components/ui/CommandPalette";
 import { useAuthStore } from "@/lib/stores/auth";
+import { DEMO_MODE, DEMO_USER } from "@/lib/api/demo";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname    = usePathname();
-  const router      = useRouter();
   const token       = useAuthStore((s) => s.token);
   const hasHydrated = useAuthStore((s) => s.hasHydrated);
+  const setAuth     = useAuthStore((s) => s.setAuth);
   const { open: cmdOpen, setOpen: setCmdOpen } = useCommandPalette();
 
-  const isAuthRoute     = pathname?.startsWith("/login");
   const isTerminalRoute = pathname?.startsWith("/terminal");
 
-  // Client-side auth guard — redirect unauthenticated users to login.
-  // Wait for the persisted store to rehydrate first, otherwise a full page
-  // reload redirects to /login before the token is restored from storage.
+  // Demo mode: auto-sign-in so there is no login wall.
   useEffect(() => {
-    if (!isAuthRoute && !isTerminalRoute && hasHydrated && !token) {
-      router.replace("/login");
-    }
-  }, [token, hasHydrated, isAuthRoute, isTerminalRoute, router]);
+    if (DEMO_MODE && !token) setAuth(DEMO_USER, "demo-token");
+  }, [token, setAuth]);
 
-  if (isAuthRoute || isTerminalRoute) {
+  if (isTerminalRoute) {
     return <>{children}</>;
   }
 
   // Hold rendering until the persisted token has rehydrated, then either
-  // show the app (token present) or render nothing while redirecting.
-  if (!hasHydrated) return null;
-  if (!token) return null;
+  // show the app (token present) or render nothing. There is no login page,
+  // so an unauthenticated non-demo session simply renders blank.
+  // In demo mode the guard is skipped entirely.
+  if (!DEMO_MODE && !hasHydrated) return null;
+  if (!DEMO_MODE && !token) return null;
 
   return (
     <>

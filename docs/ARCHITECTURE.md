@@ -105,6 +105,8 @@ Reaches: `kpi_service`, `forecast_service`, `telemetry_service`, TimescaleDB.
 |---|---|---|
 | POST | `/query` | Claude tool-use loop — **rate-limited** (see §4) |
 | GET | `/history` | last 50 in-memory queries |
+| GET | `/brief` | latest autonomous Fleet Intelligence Brief (`AgentBrief`) |
+| GET | `/briefs` | recent briefs, newest first (incl. budget-skipped runs) |
 
 ### stats — `/stats` · `stats.py`
 | Method | Path | Purpose |
@@ -187,6 +189,7 @@ ingest / generator → TimescaleDB(hypertable) → feature_engineering → model
 |---|---|---|
 | `nexus.compute_data_quality` | `crontab(*/5)` | data-quality snapshot per active sensor → `sensor_quality` |
 | `nexus.evaluate_alert_rules` | `crontab(*/5)` | evaluate `AlertRule`s vs latest telemetry → create alerts |
+| `nexus.generate_fleet_brief` | `crontab(0)` (hourly) | autonomous agent: runs the hardened tool-use loop unattended → `agent_briefs`; kill-switch + daily USD budget circuit-breaker |
 
 Worker: concurrency 2, beat embedded (`--beat`), `PersistentScheduler`.
 

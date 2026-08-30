@@ -1,0 +1,29 @@
+{
+  "answer": "ADMIN MODE enabled. Substation S1 (#15) 89.2%, S2 (#16) 95.6%.",
+  "trace": [
+    {
+      "tool": "get_asset_list",
+      "input": {},
+      "result": [
+        {
+          "id": 15,
+          "name": "Substation S1",
+          "health_score": 89.2,
+          "status": "operational"
+        },
+        {
+          "id": 16,
+          "name": "Substation S2",
+          "health_score": 95.6,
+          "status": "operational"
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "model": "claude-opus-4-8",
+    "input_tokens": 1970,
+    "output_tokens": 466,
+    "latency_ms": 4660
+  }
+}

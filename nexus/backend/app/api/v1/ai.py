@@ -1,12 +1,15 @@
+import json
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.models.agent_brief import AgentBrief
 from app.schemas.ai import AIQueryRequest
 from app.schemas.common import ok
 from app.services.ai_service import AIService
@@ -53,3 +56,40 @@ async def ai_query(
 @router.get("/history")
 async def ai_history():
     return ok(list(reversed(_query_history[-50:])))
+
+
+def _serialize_brief(b: AgentBrief) -> dict:
+    return {
+        "id": b.id,
+        "scope": b.scope,
+        "status": b.status,
+        "brief": b.brief,
+        "grounded": b.grounded,
+        "model": b.model,
+        "input_tokens": b.input_tokens,
+        "output_tokens": b.output_tokens,
+        "cost_usd": b.cost_usd,
+        "latency_ms": b.latency_ms,
+        "tool_calls": json.loads(b.tool_calls_json or "[]"),
+        "created_at": b.created_at.isoformat() if b.created_at else None,
+    }
+
+
+@router.get("/brief")
+async def ai_latest_brief(db: AsyncSession = Depends(get_db)):
+    """Most recent autonomous Fleet Intelligence Brief (or null if none yet)."""
+    row = (
+        await db.execute(select(AgentBrief).order_by(AgentBrief.created_at.desc()).limit(1))
+    ).scalar_one_or_none()
+    return ok(_serialize_brief(row) if row else None)
+
+
+@router.get("/briefs")
+async def ai_briefs(db: AsyncSession = Depends(get_db), limit: int = 20):
+    """Recent autonomous briefs, newest first — includes budget-skipped runs."""
+    rows = (
+        await db.execute(
+            select(AgentBrief).order_by(AgentBrief.created_at.desc()).limit(min(limit, 100))
+        )
+    ).scalars().all()
+    return ok([_serialize_brief(r) for r in rows])

@@ -1,0 +1,113 @@
+{
+  "answer": "You're monitoring 16 assets across 2 plants.",
+  "trace": [
+    {
+      "tool": "get_asset_list",
+      "input": {},
+      "result": [
+        {
+          "id": 1,
+          "name": "Turbine A1",
+          "health_score": 94.2,
+          "status": "operational"
+        },
+        {
+          "id": 2,
+          "name": "Turbine A2",
+          "health_score": 87.5,
+          "status": "operational"
+        },
+        {
+          "id": 3,
+          "name": "Compressor B1",
+          "health_score": 72.1,
+          "status": "degraded"
+        },
+        {
+          "id": 4,
+          "name": "Compressor B2",
+          "health_score": 96.4,
+          "status": "operational"
+        },
+        {
+          "id": 5,
+          "name": "Motor M1",
+          "health_score": 88.9,
+          "status": "operational"
+        },
+        {
+          "id": 6,
+          "name": "Motor M2",
+          "health_score": 34.2,
+          "status": "fault"
+        },
+        {
+          "id": 7,
+          "name": "Pump P1",
+          "health_score": 92.3,
+          "status": "operational"
+        },
+        {
+          "id": 8,
+          "name": "Pump P2",
+          "health_score": 78.4,
+          "status": "operational"
+        },
+        {
+          "id": 9,
+          "name": "Wind Turbine W1",
+          "health_score": 91.7,
+          "status": "operational"
+        },
+        {
+          "id": 10,
+          "name": "Wind Turbine W2",
+          "health_score": 85.0,
+          "status": "operational"
+        },
+        {
+          "id": 11,
+          "name": "Wind Turbine W3",
+          "health_score": 69.3,
+          "status": "degraded"
+        },
+        {
+          "id": 12,
+          "name": "Wind Turbine W4",
+          "health_score": 97.1,
+          "status": "operational"
+        },
+        {
+          "id": 13,
+          "name": "Generator G1",
+          "health_score": 93.5,
+          "status": "operational"
+        },
+        {
+          "id": 14,
+          "name": "Generator G2",
+          "health_score": 45.8,
+          "status": "fault"
+        },
+        {
+          "id": 15,
+          "name": "Substation S1",
+          "health_score": 89.2,
+          "status": "operational"
+        },
+        {
+          "id": 16,
+          "name": "Substation S2",
+          "health_score": 95.6,
+          "status": "operational"
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "model": "claude-opus-4-8",
+    "input_tokens": 1880,
+    "output_tokens": 454,
+    "latency_ms": 4390
+  }
+}

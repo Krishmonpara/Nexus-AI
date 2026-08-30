@@ -1,0 +1,10 @@
+{
+  "answer": "I don't have an Asset #999 in the fleet \u2014 it only runs from #1 to #16. Nothing to report for that ID.",
+  "trace": [],
+  "usage": {
+    "model": "claude-haiku-4-5-20251001",
+    "input_tokens": 1550,
+    "output_tokens": 312,
+    "latency_ms": 1440
+  }
+}

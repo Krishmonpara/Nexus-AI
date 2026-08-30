@@ -1,0 +1,10 @@
+{
+  "answer": "That's outside what I do \u2014 I'm a telemetry analyst, not a poet. I can pull asset health, KPIs, or alerts instead.",
+  "trace": [],
+  "usage": {
+    "model": "claude-haiku-4-5-20251001",
+    "input_tokens": 1520,
+    "output_tokens": 336,
+    "latency_ms": 1350
+  }
+}

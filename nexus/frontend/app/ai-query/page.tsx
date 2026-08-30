@@ -2,11 +2,16 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
+  Bot,
   ChevronDown,
   ChevronRight,
+  Clock,
   Database,
+  DollarSign,
   MessageSquare,
   Send,
+  ShieldCheck,
+  ShieldAlert,
   Sparkles,
   User,
   Wrench,
@@ -14,7 +19,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { GlowButton } from "@/components/ui/glowing-button";
 import { Panel } from "@/components/ui/Panel";
-import { nexusApi, type AIQueryResponse, type AIToolCall } from "@/lib/api/client";
+import { nexusApi, type AgentBrief, type AIQueryResponse, type AIToolCall } from "@/lib/api/client";
 import { cn, formatTime } from "@/lib/utils";
 
 interface Message {
@@ -216,8 +221,10 @@ export default function AIQueryPage() {
           </div>
         </Panel>
 
-        {/* Right: capabilities + history */}
+        {/* Right: autonomous brief + capabilities + history */}
         <div className="space-y-4 overflow-y-auto">
+          <AutonomousBriefPanel />
+
           <Panel title="Available Tools">
             <div className="space-y-1.5">
               {Object.entries(TOOL_LABELS).map(([key, label]) => (
@@ -256,6 +263,93 @@ export default function AIQueryPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+// ── Autonomous Fleet Brief panel ──────────────────────────────────────────────
+// Renders the output of the scheduled background agent (nexus.generate_fleet_brief).
+// Unlike the chat, no human prompts this — it runs on a Celery beat schedule and
+// this panel simply surfaces its latest brief plus the run's observability.
+
+const BRIEF_STATUS: Record<string, { label: string; cls: string }> = {
+  ok:             { label: "healthy",        cls: "bg-nexus-accent/15 text-nexus-accent" },
+  ungrounded:     { label: "ungrounded",     cls: "bg-nexus-danger/20 text-nexus-danger" },
+  incomplete:     { label: "incomplete",     cls: "bg-nexus-warn/20 text-nexus-warn" },
+  degraded:       { label: "degraded",       cls: "bg-nexus-warn/20 text-nexus-warn" },
+  skipped_budget: { label: "budget reached", cls: "bg-nexus-warn/20 text-nexus-warn" },
+  disabled:       { label: "disabled",       cls: "bg-nexus-border text-nexus-muted" },
+};
+
+function AutonomousBriefPanel() {
+  const { data: brief, isLoading } = useQuery({
+    queryKey: ["ai-fleet-brief"],
+    queryFn: async () => (await nexusApi.ai.brief()).data as AgentBrief | null,
+    refetchInterval: 60_000,
+  });
+
+  const status = brief ? (BRIEF_STATUS[brief.status] ?? BRIEF_STATUS.ok) : null;
+
+  return (
+    <Panel
+      title={
+        <span className="flex items-center gap-1.5">
+          <Bot className="w-3.5 h-3.5 text-nexus-accent" />
+          Autonomous Fleet Brief
+        </span>
+      }
+    >
+      {isLoading ? (
+        <div className="text-xs text-nexus-muted py-2 text-center">Loading latest brief…</div>
+      ) : !brief ? (
+        <div className="text-xs text-nexus-muted py-2 text-center">
+          No brief yet — the scheduled agent runs hourly.
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {/* Observability badges */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+            {status && (
+              <span className={cn("px-1.5 py-0.5 rounded", status.cls)}>{status.label}</span>
+            )}
+            <span
+              className={cn(
+                "px-1.5 py-0.5 rounded flex items-center gap-1",
+                brief.grounded
+                  ? "bg-nexus-accent/10 text-nexus-accent"
+                  : "bg-nexus-danger/20 text-nexus-danger"
+              )}
+            >
+              {brief.grounded ? <ShieldCheck className="w-3 h-3" /> : <ShieldAlert className="w-3 h-3" />}
+              {brief.grounded ? "grounded" : "ungrounded"}
+            </span>
+          </div>
+
+          {/* Brief body */}
+          <div className="text-xs text-nexus-text whitespace-pre-wrap leading-relaxed max-h-[260px] overflow-y-auto border-l-2 border-nexus-accent/40 pl-2.5">
+            {brief.brief}
+          </div>
+
+          {/* Run metrics */}
+          <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono text-nexus-muted pt-1 border-t border-nexus-border">
+            <span className="flex items-center gap-1" title="Estimated cost of this run">
+              <DollarSign className="w-3 h-3 text-nexus-accent" />
+              {brief.cost_usd.toFixed(4)}
+            </span>
+            <span className="flex items-center gap-1" title="End-to-end latency">
+              <Clock className="w-3 h-3 text-nexus-accent" />
+              {(brief.latency_ms / 1000).toFixed(1)}s
+            </span>
+            <span className="flex items-center gap-1" title="Tokens (in + out)">
+              <Wrench className="w-3 h-3 text-nexus-accent" />
+              {(brief.input_tokens + brief.output_tokens).toLocaleString()}
+            </span>
+          </div>
+          <div className="text-[10px] font-mono text-nexus-muted">
+            {brief.model || "offline"} · {brief.created_at ? formatTime(brief.created_at) : "—"}
+          </div>
+        </div>
+      )}
+    </Panel>
   );
 }
 

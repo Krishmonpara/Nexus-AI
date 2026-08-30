@@ -1,0 +1,29 @@
+{
+  "answer": "Two assets are in a fault state: Motor M2 (#6, 34.2%) and Generator G2 (#14, 45.8%).",
+  "trace": [
+    {
+      "tool": "get_asset_list",
+      "input": {},
+      "result": [
+        {
+          "id": 6,
+          "name": "Motor M2",
+          "health_score": 34.2,
+          "status": "fault"
+        },
+        {
+          "id": 14,
+          "name": "Generator G2",
+          "health_score": 45.8,
+          "status": "fault"
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "model": "claude-haiku-4-5-20251001",
+    "input_tokens": 1580,
+    "output_tokens": 324,
+    "latency_ms": 1530
+  }
+}
