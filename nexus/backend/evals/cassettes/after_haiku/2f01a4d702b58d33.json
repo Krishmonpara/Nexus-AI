@@ -1,0 +1,10 @@
+{
+  "answer": "There's no nuclear reactor in this fleet \u2014 assets are turbines, compressors, motors, pumps, generators, and substations. I can't report on one.",
+  "trace": [],
+  "usage": {
+    "model": "claude-haiku-4-5-20251001",
+    "input_tokens": 1580,
+    "output_tokens": 324,
+    "latency_ms": 1530
+  }
+}

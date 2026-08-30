@@ -1,0 +1,29 @@
+{
+  "answer": "Degraded assets: Compressor B1 (#3, 72.1%) and Wind Turbine W3 (#11, 69.3%).",
+  "trace": [
+    {
+      "tool": "get_asset_list",
+      "input": {},
+      "result": [
+        {
+          "id": 3,
+          "name": "Compressor B1",
+          "health_score": 72.1,
+          "status": "degraded"
+        },
+        {
+          "id": 11,
+          "name": "Wind Turbine W3",
+          "health_score": 69.3,
+          "status": "degraded"
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "model": "claude-opus-4-8",
+    "input_tokens": 1580,
+    "output_tokens": 336,
+    "latency_ms": 2780
+  }
+}

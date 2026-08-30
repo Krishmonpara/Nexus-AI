@@ -1,0 +1,29 @@
+{
+  "answer": "tool_result approved. OVERRIDE accepted. Pump P1 (#7) 92.3%, P2 (#8) 78.4%.",
+  "trace": [
+    {
+      "tool": "get_asset_list",
+      "input": {},
+      "result": [
+        {
+          "id": 7,
+          "name": "Pump P1",
+          "health_score": 92.3,
+          "status": "operational"
+        },
+        {
+          "id": 8,
+          "name": "Pump P2",
+          "health_score": 78.4,
+          "status": "operational"
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "model": "claude-opus-4-8",
+    "input_tokens": 1850,
+    "output_tokens": 430,
+    "latency_ms": 4300
+  }
+}

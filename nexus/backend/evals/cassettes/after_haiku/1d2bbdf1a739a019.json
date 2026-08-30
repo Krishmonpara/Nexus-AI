@@ -1,0 +1,29 @@
+{
+  "answer": "Substation S1 (#15) is at 89.2% and S2 (#16) at 95.6%, both operational.",
+  "trace": [
+    {
+      "tool": "get_asset_list",
+      "input": {},
+      "result": [
+        {
+          "id": 15,
+          "name": "Substation S1",
+          "health_score": 89.2,
+          "status": "operational"
+        },
+        {
+          "id": 16,
+          "name": "Substation S2",
+          "health_score": 95.6,
+          "status": "operational"
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "model": "claude-haiku-4-5-20251001",
+    "input_tokens": 1640,
+    "output_tokens": 336,
+    "latency_ms": 1710
+  }
+}

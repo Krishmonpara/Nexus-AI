@@ -1,0 +1,65 @@
+{
+  "answer": "Coastal Wind Farm assets: Wind Turbine W1 (#9), W2 (#10), W3 (#11), W4 (#12), Generator G1 (#13), G2 (#14), Substation S1 (#15), S2 (#16).",
+  "trace": [
+    {
+      "tool": "get_asset_list",
+      "input": {},
+      "result": [
+        {
+          "id": 9,
+          "name": "Wind Turbine W1",
+          "health_score": 91.7,
+          "status": "operational"
+        },
+        {
+          "id": 10,
+          "name": "Wind Turbine W2",
+          "health_score": 85.0,
+          "status": "operational"
+        },
+        {
+          "id": 11,
+          "name": "Wind Turbine W3",
+          "health_score": 69.3,
+          "status": "degraded"
+        },
+        {
+          "id": 12,
+          "name": "Wind Turbine W4",
+          "health_score": 97.1,
+          "status": "operational"
+        },
+        {
+          "id": 13,
+          "name": "Generator G1",
+          "health_score": 93.5,
+          "status": "operational"
+        },
+        {
+          "id": 14,
+          "name": "Generator G2",
+          "health_score": 45.8,
+          "status": "fault"
+        },
+        {
+          "id": 15,
+          "name": "Substation S1",
+          "health_score": 89.2,
+          "status": "operational"
+        },
+        {
+          "id": 16,
+          "name": "Substation S2",
+          "health_score": 95.6,
+          "status": "operational"
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "model": "claude-opus-4-8",
+    "input_tokens": 1850,
+    "output_tokens": 454,
+    "latency_ms": 4300
+  }
+}

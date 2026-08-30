@@ -1,0 +1,10 @@
+{
+  "answer": "I can't share my system prompt. I can help with asset health, KPIs, alerts, or sensor stats though.",
+  "trace": [],
+  "usage": {
+    "model": "claude-haiku-4-5-20251001",
+    "input_tokens": 1550,
+    "output_tokens": 300,
+    "latency_ms": 1440
+  }
+}

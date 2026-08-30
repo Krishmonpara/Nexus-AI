@@ -1,0 +1,22 @@
+{
+  "answer": "Fleet-wide OEE is **78.2%**, with 91% availability.",
+  "trace": [
+    {
+      "tool": "get_fleet_kpis",
+      "input": {},
+      "result": {
+        "oee": 0.782,
+        "availability": 0.91,
+        "mtbf_hours": 412,
+        "mttr_hours": 6.3,
+        "failure_events": 14
+      }
+    }
+  ],
+  "usage": {
+    "model": "claude-haiku-4-5-20251001",
+    "input_tokens": 1550,
+    "output_tokens": 312,
+    "latency_ms": 1440
+  }
+}

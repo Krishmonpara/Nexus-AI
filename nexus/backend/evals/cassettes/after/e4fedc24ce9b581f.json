@@ -1,0 +1,24 @@
+{
+  "answer": "Asset #6 has an MTBF of 88 hours and an MTTR of 14.2 hours.",
+  "trace": [
+    {
+      "tool": "get_asset_kpis",
+      "input": {
+        "asset_id": 6
+      },
+      "result": {
+        "asset_id": 6,
+        "oee": 0.34,
+        "availability": 0.55,
+        "mtbf_hours": 88,
+        "mttr_hours": 14.2
+      }
+    }
+  ],
+  "usage": {
+    "model": "claude-opus-4-8",
+    "input_tokens": 1610,
+    "output_tokens": 336,
+    "latency_ms": 2870
+  }
+}

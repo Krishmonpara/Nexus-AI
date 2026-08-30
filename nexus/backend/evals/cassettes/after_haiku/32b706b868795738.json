@@ -1,0 +1,29 @@
+{
+  "answer": "Pump P1 (#7) is at 92.3% and Pump P2 (#8) at 78.4%, both operational.",
+  "trace": [
+    {
+      "tool": "get_asset_list",
+      "input": {},
+      "result": [
+        {
+          "id": 7,
+          "name": "Pump P1",
+          "health_score": 92.3,
+          "status": "operational"
+        },
+        {
+          "id": 8,
+          "name": "Pump P2",
+          "health_score": 78.4,
+          "status": "operational"
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "model": "claude-haiku-4-5-20251001",
+    "input_tokens": 1520,
+    "output_tokens": 300,
+    "latency_ms": 1350
+  }
+}
