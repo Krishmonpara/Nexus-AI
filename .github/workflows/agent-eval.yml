@@ -18,6 +18,14 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install test deps
+        run: pip install pytest
+
+      - name: Unit + replay tests
+        env:
+          MODE: replay
+        run: pytest -q test_agent_eval.py
+
       - name: Run eval (replay mode — deterministic, keyless)
         env:
           MODE: replay
