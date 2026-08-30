@@ -284,6 +284,35 @@ function aiAnswer(query: string) {
   };
 }
 
+function fleetBrief() {
+  const fault = ASSETS.filter((a) => a.status === "fault");
+  const degraded = ASSETS.filter((a) => a.status === "degraded");
+  const openP1 = ALERTS.filter((a) => a.status === "open" && (a.severity === "P1" || a.severity === "P2"));
+  const attention = fault
+    .map((a) => `- ${a.name} (#${a.id}, fault, ${a.health_score}%) — inspect now`)
+    .concat(degraded.slice(0, 1).map((a) => `- ${a.name} (#${a.id}, degraded, ${a.health_score}%) — monitor`));
+  const brief = [
+    "## Fleet Intelligence Brief",
+    `Fleet OEE **78.2%**, availability 91%. ${fault.length} assets in fault, ${degraded.length} degraded. ${openP1.length} open P1/P2 alerts.`,
+    "",
+    "## Immediate attention",
+    ...attention,
+    "",
+    "_Generated autonomously by the scheduled Fleet Intelligence agent._",
+  ].join("\n");
+  return {
+    id: 1, scope: "fleet", status: "ok", brief, grounded: true,
+    model: "claude-opus-4-8", input_tokens: 1840, output_tokens: 312,
+    cost_usd: 0.01572, latency_ms: 2610,
+    tool_calls: [
+      { tool: "get_asset_list", input: {}, result: `${ASSETS.length} assets` },
+      { tool: "get_fleet_kpis", input: {}, result: { oee: 0.782, availability: 0.91 } },
+      { tool: "get_recent_alerts", input: { severity: "P1,P2" }, result: `${openP1.length} alerts` },
+    ],
+    created_at: new Date().toISOString(),
+  };
+}
+
 // ───────────────────────── Router ─────────────────────────
 
 const ok = <T,>(data: T): ApiResponse<T> => ({ data, meta: null, error: null });
@@ -349,6 +378,8 @@ export async function resolveDemo<T>(path: string, method: string, body?: unknow
     // ai
     if (p === "/api/v1/ai/query") return aiAnswer(String((body as { query?: string })?.query ?? ""));
     if (p === "/api/v1/ai/history") return [];
+    if (p === "/api/v1/ai/brief") return fleetBrief();
+    if (p === "/api/v1/ai/briefs") return [fleetBrief()];
     return null;
   })();
   return ok(data as T);

@@ -151,6 +151,8 @@ export const nexusApi = {
   ai: {
     query: (query: string) => api.post<AIQueryResponse>("/api/v1/ai/query", { query }),
     history: () => api.get<AIHistoryItem[]>("/api/v1/ai/history"),
+    brief: () => api.get<AgentBrief | null>("/api/v1/ai/brief"),
+    briefs: () => api.get<AgentBrief[]>("/api/v1/ai/briefs"),
   },
   stats: {
     overview: () => api.get<StatsOverview>("/api/v1/stats/overview"),
@@ -380,6 +382,21 @@ export interface AIHistoryItem {
   answer: string;
   timestamp: string;
   mock: boolean;
+}
+
+export interface AgentBrief {
+  id: number;
+  scope: string;
+  status: string; // ok | ungrounded | incomplete | skipped_budget | disabled | degraded
+  brief: string;
+  grounded: boolean;
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  latency_ms: number;
+  tool_calls: AIToolCall[];
+  created_at: string | null;
 }
 
 export interface SensorQualityData {
