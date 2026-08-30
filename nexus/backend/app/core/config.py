@@ -19,13 +19,20 @@ class Settings(BaseSettings):
     JWT_EXPIRE_MINUTES: int = 60 * 24
 
     ANTHROPIC_API_KEY: str = ""
-    CLAUDE_MODEL: str = "claude-opus-4-6"
+    CLAUDE_MODEL: str = "claude-opus-4-8"
 
     MLFLOW_TRACKING_URI: str = "http://localhost:5001"
 
     SEED_ON_STARTUP: bool = True
 
     RATE_LIMIT_AI_QUERIES_PER_MINUTE: int = 10
+
+    # ── Autonomous "Fleet Intelligence Brief" agent (Celery beat) ──────────────
+    # Kill-switch: set false to stop the scheduled agent from running at all.
+    AGENT_BRIEF_ENABLED: bool = True
+    # Circuit breaker: the agent will not start a run once the summed estimated
+    # cost of today's briefs reaches this ceiling. Guards against unattended spend.
+    AGENT_BRIEF_DAILY_USD_BUDGET: float = 1.00
 
     CORS_ORIGINS: list[str] = [
         "http://localhost:3000",
