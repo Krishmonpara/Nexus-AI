@@ -1,3 +1,5 @@
+import { DEMO_MODE, resolveDemo } from "./demo";
+
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -14,6 +16,12 @@ async function request<T>(
   path: string,
   init?: RequestInit
 ): Promise<ApiResponse<T>> {
+  // Demo mode: serve everything from baked-in fixtures, no network.
+  if (DEMO_MODE) {
+    const body = init?.body ? JSON.parse(init.body as string) : undefined;
+    return resolveDemo<T>(path, init?.method ?? "GET", body);
+  }
+
   const token = typeof window !== "undefined" ? localStorage.getItem("nexus_token") : null;
 
   const res = await fetch(`${API_BASE}${path}`, {

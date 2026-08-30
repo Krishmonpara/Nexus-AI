@@ -53,7 +53,7 @@ export default function SettingsPage() {
     }
     logout();
     toast.success("Signed out successfully");
-    router.push("/login");
+    router.push("/hub");
   };
 
   return (
